@@ -56,6 +56,13 @@ nav::before{content:"";position:absolute;left:0;right:0;top:3px;border-top:1px s
 .seg{display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px}
 .seg button{flex:none;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.08);color:#fff;border-radius:20px;padding:7px 14px;font-size:13px}
 #ftype{flex-wrap:wrap}
+.seg.k{gap:5px}
+.seg.k button{flex:1 1 auto;padding:7px 6px;font-size:12.5px;white-space:nowrap}
+.mt{display:grid;grid-template-columns:1.2fr 1.2fr 1.3fr .7fr;gap:6px;font-size:12.5px;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.1)}
+.mt.h{color:var(--gold2);font-size:11px;font-weight:700}
+.mt span:not(:first-child){text-align:right}
+.ana{margin:0;padding-left:18px;font-size:13px;line-height:1.55}
+.ana li{margin:0 0 8px}
 .seg button.on{background:linear-gradient(145deg,var(--gold2),var(--gold));color:#06304f;border-color:var(--gold);font-weight:700}
 input,select{width:100%;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.3);color:#fff;border-radius:12px;padding:11px 12px;font-size:15px;color-scheme:dark;font-family:inherit}
 select option{color:#000}
@@ -133,8 +140,8 @@ const CATC=['#f59e0b','#38bdf8','#f472b6','#a78bfa','#34d399','#fb7185','#60a5fa
 const KEY='kamadmacost_v1',PK='kamadmacost_photo';
 
 /* ---------- data ---------- */
-let S={tx:[],theme:{mode:'default',c1:'#0a4a78',c2:'#0f9fb5',angle:160,dim:.35}};
-try{const r=JSON.parse(localStorage.getItem(KEY));if(r){S.tx=Array.isArray(r.tx)?r.tx:[];Object.assign(S.theme,r.theme||{})}}catch(e){}
+let S={tx:[],goals:[],gid:'',theme:{mode:'default',c1:'#0a4a78',c2:'#0f9fb5',angle:160,dim:.35}};
+try{const r=JSON.parse(localStorage.getItem(KEY));if(r){S.tx=Array.isArray(r.tx)?r.tx:[];S.goals=Array.isArray(r.goals)?r.goals:[];S.gid=r.gid||'';Object.assign(S.theme,r.theme||{})}}catch(e){}
 let PHOTO='';try{PHOTO=localStorage.getItem(PK)||''}catch(e){}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Gagal menyimpan: penyimpanan penuh')}}
 /* foto bukti pengeluaran disimpan di IndexedDB (muat banyak, tidak membebani data utama) */
@@ -243,7 +250,7 @@ function vHome(){
    ${inc>0?`<div class="stack"><i style="width:${p(mT.expense)}%;background:#fb7185"></i><i style="width:${p(mT.saving)}%;background:#facc15"></i><i style="width:${p(mT.emergency)}%;background:#38bdf8"></i><i style="width:${left}%;background:#4ade80"></i></div>
    <div class="leg"><span style="--c:#fb7185">Keluar ${Math.round(p(mT.expense))}%</span><span style="--c:#facc15">Tabungan ${Math.round(p(mT.saving))}%</span><span style="--c:#38bdf8">Darurat ${Math.round(p(mT.emergency))}%</span><span style="--c:#4ade80">Sisa ${Math.round(left)}%</span></div>`
    :'<div class="empty" style="padding:6px">Belum ada dana masuk bulan ini.</div>'}</div>
-  <div class="card"><h3>Catatan Terbaru</h3>${recent.length?recent.map(itemRow).join(''):'<div class="empty">Belum ada catatan.<br>Ketuk tombol <b>+</b> untuk mulai mencatat.</div>'}</div>`;
+  ${goalCard()}<div class="card"><h3>Catatan Terbaru</h3>${recent.length?recent.map(itemRow).join(''):'<div class="empty">Belum ada catatan.<br>Ketuk tombol <b>+</b> untuk mulai mencatat.</div>'}</div>`;
 }
 
 /* ---------- riwayat ---------- */
@@ -367,9 +374,9 @@ function donut(rng){
   <div style="flex:1;font-size:12px">${arr.map(([c,v])=>`<div style="display:flex;justify-content:space-between;gap:6px;margin:3px 0"><span><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${CATC[Math.max(0,CATS.indexOf(c))]};margin-right:5px"></i>${esc(c)}</span><b>${Math.round(v/tot*100)}%</b></div>`).join('')}</div></div>`;
 }
 function vChart(){
+  if(C.kind==='goal')return kindChips()+vGoal();
   if(C.kind!=='expense'&&C.gran==='week')C.gran='month';
   const d=buildSeries(C.kind,C.gran,C.ref,C.year);window.CH=d;
-  const kinds=[['expense','Pengeluaran'],['saving','Tabungan'],['emergency','Dana Darurat']];
   const grans=C.kind==='expense'?[['day','Harian'],['week','Mingguan'],['month','Bulanan'],['year','Tahunan']]:[['day','Tanggal'],['month','Bulan'],['year','Tahun']];
   const unit={day:'hari',week:'minggu',month:'bulan',year:'tahun'}[C.gran],tot=sum(d.rng.length?d.rng:[]),svgT=d.vals.reduce((a,b)=>a+b,0);
   const mi=d.vals.indexOf(Math.max(...d.vals));
@@ -378,13 +385,181 @@ function vChart(){
   const ctrl=(C.gran==='day'||C.gran==='week')?`<div><label style="margin-top:0">Pilih bulan</label><input type="month" value="${C.ref}" data-c="cref"></div>`
     :C.gran==='month'?`<div><label style="margin-top:0">Pilih tahun</label><select data-c="cyear">${yearsList().map(y=>`<option ${y===C.year?'selected':''}>${y}</option>`).join('')}</select></div>`:'';
   const gname={expense:'Pengeluaran',saving:'Tabungan',emergency:'Dana Darurat'}[C.kind];
-  return `<div class="seg" style="margin-top:12px">${kinds.map(k=>`<button class="${C.kind===k[0]?'on':''}" data-a="ckind" data-v="${k[0]}">${k[1]}</button>`).join('')}</div>
+  return `${kindChips()}
   <div class="card"><div class="seg">${grans.map(g=>`<button class="${C.gran===g[0]?'on':''}" data-a="cgran" data-v="${g[0]}">${g[1]}</button>`).join('')}</div>${ctrl?`<div class="row">${ctrl}</div>`:''}</div>
   <div class="card"><h3>${gname} · ${d.title}</h3>${svg}<div class="tip" id="tip">Ketuk titik/batang untuk melihat nilainya</div>
   <div class="sum"><div><small>Total periode</small><b>${rp(svgT)}</b></div><div><small>Rata-rata per ${unit}</small><b>${rp(svgT/d.vals.length)}</b></div>
   <div><small>Tertinggi</small><b>${svgT>0?d.sub[mi].split(' (')[0]:'-'}</b></div><div><small>Total keseluruhan</small><b>${rp(allT)}</b></div></div></div>
   ${C.kind==='expense'?`<div class="card"><h3>Pengeluaran per Kategori · ${d.title}</h3>${donut(d.rng)}</div>`:''}`;
 }
+
+/* ---------- target tabungan ---------- */
+const dMs=s=>{const [y,m,d]=s.split('-').map(Number);return Date.UTC(y,m-1,d)};
+const dDiff=(a,b)=>Math.round((dMs(b)-dMs(a))/864e5);
+const eom=(y,m)=>new Date(Date.UTC(y,m,0)).getUTCDate();
+const mName=x=>MONF[x.m-1]+' '+x.y;
+function activeGoal(){
+  const L=S.goals;if(!L.length)return null;
+  let g=L.find(x=>x.id===S.gid);if(g)return g;
+  const t=today(),byEnd=L.slice().sort((a,b)=>a.end<b.end?-1:1);
+  return byEnd.find(x=>x.end>=t)||byEnd[byEnd.length-1];
+}
+function goalStats(g){
+  const t=today(),sv=S.tx.filter(x=>x.type==='saving'&&x.date>=g.start&&x.date<=g.end);
+  const total=sum(sv),totalDays=dDiff(g.start,g.end)+1;
+  let y=+g.start.slice(0,4),m=+g.start.slice(5,7);const ey=+g.end.slice(0,4),em=+g.end.slice(5,7);
+  const months=[];let cum=0;
+  while(y<ey||(y===ey&&m<=em)){
+    const ym=y+'-'+pad(m),ms=ym+'-01',me=ym+'-'+pad(eom(y,m));
+    const lo=ms<g.start?g.start:ms,hi=me>g.end?g.end:me;
+    const saved=sum(sv.filter(x=>x.date>=lo&&x.date<=hi));cum+=saved;
+    const plan=g.target*Math.min(1,(dDiff(g.start,hi)+1)/totalDays);
+    months.push({ym,y,m,saved,cum,pct:cum/g.target*100,plan,planPct:plan/g.target*100,future:ms>t});
+    m++;if(m>12){m=1;y++}
+  }
+  return {total,months,ended:t>g.end,done:total>=g.target,before:t<g.start,
+    daysLeft:Math.max(0,dDiff(t,g.end)),elapsed:Math.max(0,Math.min(1,(dDiff(g.start,t)+1)/totalDays)),
+    pct:total/g.target*100,remain:Math.max(0,g.target-total)};
+}
+function kindChips(){
+  const k=[['expense','Pengeluaran'],['saving','Tabungan'],['emergency','Dana Darurat'],['goal','🎯 Target']];
+  return `<div class="seg k" style="margin-top:12px">${k.map(x=>`<button class="${C.kind===x[0]?'on':''}" data-a="ckind" data-v="${x[0]}">${x[1]}</button>`).join('')}</div>`;
+}
+function goalRing(p){
+  const R0=50,Cc=2*Math.PI*R0,f=Math.max(0,Math.min(100,p))/100;
+  return `<svg viewBox="0 0 140 140" width="132" height="132" style="flex:none"><defs><linearGradient id="gr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f5e0a0"/><stop offset="1" stop-color="#d9b44a"/></linearGradient></defs>
+  <circle cx="70" cy="70" r="66" fill="none" stroke="#d9b44a" stroke-width="1" opacity=".8"/><circle cx="70" cy="70" r="62" fill="none" stroke="#fff" stroke-width=".7" opacity=".4"/>
+  <circle cx="70" cy="70" r="${R0}" fill="none" stroke="rgba(255,255,255,.14)" stroke-width="14"/>
+  ${f>0?`<circle cx="70" cy="70" r="${R0}" fill="none" stroke="url(#gr)" stroke-width="14" stroke-linecap="round" stroke-dasharray="${(f*Cc).toFixed(2)} ${Cc.toFixed(2)}" transform="rotate(-90 70 70)"/>`:''}
+  <circle cx="70" cy="70" r="37" fill="none" stroke="#d9b44a" stroke-width=".8" opacity=".7"/>
+  <text x="70" y="74" text-anchor="middle" font-size="22" font-weight="800" fill="#f5e0a0">${Math.round(p)}%</text>
+  <text x="70" y="90" text-anchor="middle" font-size="9" fill="rgba(255,255,255,.7)">tercapai</text></svg>`;
+}
+function goalLine(st){
+  const M=st.months,n=M.length,w=CW-P.l-P.r,h=CHH-P.t-P.b,base=P.t+h;
+  const multi=M[0].y!==M[n-1].y,labels=M.map(x=>MON[x.m-1]+(multi?"'"+String(x.y).slice(2):''));
+  const mx=Math.max(100,...M.filter(x=>!x.future).map(x=>x.pct))*1.15;
+  const X=i=>n===1?P.l+w/2:P.l+16+i*(w-32)/(n-1),Y=v=>base-Math.min(v,mx)/mx*h;
+  const act=[];M.forEach((x,i)=>{if(!x.future)act.push([X(i),Y(x.pct)])});
+  const plan=M.map((x,i)=>[X(i),Y(x.planPct)]);
+  const pl=a=>a.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ');
+  const grid=[[0,'rgba(255,255,255,.4)','none'],[50,'rgba(255,255,255,.14)','3 4'],[100,'rgba(217,180,74,.9)','5 4']].map(a=>`<line x1="${P.l}" x2="${CW-P.r}" y1="${Y(a[0])}" y2="${Y(a[0])}" stroke="${a[1]}" stroke-dasharray="${a[2]}"/>${a[0]?`<text x="${P.l+2}" y="${Y(a[0])-3}" font-size="9" fill="${a[0]===100?'#f5e0a0':'rgba(255,255,255,.6)'}">${a[0]===100?'Target 100%':'50%'}</text>`:''}`).join('');
+  const area=act.length>1?`<path d="${pl(act)} L${act[act.length-1][0].toFixed(1)},${base} L${act[0][0].toFixed(1)},${base} Z" fill="url(#gl)"/>`:'';
+  const line=act.length>1?`<path d="${pl(act)}" fill="none" stroke="url(#gs)" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" filter="url(#gglow)"/>`:'';
+  const dots=M.map((x,i)=>x.future?'':`<circle cx="${X(i).toFixed(1)}" cy="${Y(x.pct).toFixed(1)}" r="4" fill="#06304f" stroke="#f5e0a0" stroke-width="2"/>${n<=12?`<text x="${X(i).toFixed(1)}" y="${(Y(x.pct)-9).toFixed(1)}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#f5e0a0">${Math.round(x.pct)}%</text>`:''}`).join('');
+  return `<svg class="chart" viewBox="0 0 ${CW} ${CHH}"><defs>
+  <linearGradient id="gl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f5e0a0" stop-opacity=".5"/><stop offset="1" stop-color="#f5e0a0" stop-opacity="0"/></linearGradient>
+  <linearGradient id="gs" x1="0" x2="1"><stop offset="0" stop-color="#f5e0a0"/><stop offset="1" stop-color="#d9b44a"/></linearGradient>
+  <filter id="gglow"><feGaussianBlur stdDeviation="1.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+  ${grid}${area}<path d="${pl(plan)}" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="1.6" stroke-dasharray="6 5"/>${line}${dots}${gridXLabels({labels},X)}</svg>`;
+}
+function goalCard(){
+  const g=activeGoal();
+  if(!g)return `<div class="card"><h3>🎯 Target Tabungan</h3><div class="empty" style="padding:6px 0 12px">Belum ada target menabung.</div><button class="btn ghost" data-a="gnew">Buat target tabungan</button></div>`;
+  const st=goalStats(g),p=Math.max(0,Math.min(100,st.pct));
+  const info=st.done?'Tercapai ✓':st.ended?'Periode selesai':st.before?'Belum dimulai':'Sisa '+st.daysLeft+' hari';
+  return `<div class="card" data-a="opengoal"><h3>🎯 ${esc(g.name||'Target Tabungan')}</h3>
+  <div class="stack"><i style="width:${p}%;background:linear-gradient(90deg,#f5e0a0,#d9b44a)"></i></div>
+  <div class="leg" style="justify-content:space-between"><span style="--c:#d9b44a">${rp(st.total)} dari ${rp(g.target)} · ${Math.round(st.pct)}%</span><span style="--c:transparent">${info}</span></div></div>`;
+}
+function goalAnalysis(g,st){
+  const M=st.months,n=M.length,gap=g.target-st.total,need=g.target/n,avg=st.total/n;
+  const L=S.tx.filter(x=>x.date>=g.start&&x.date<=g.end),T=totals(L),out=[];
+  out.push(gap>0
+    ?`<b>Hasil:</b> terkumpul ${rp(st.total)} dari target ${rp(g.target)} (${Math.round(st.pct)}%), jadi <b>kurang ${rp(gap)}</b>.`
+    :`<b>Hasil:</b> target tercapai. Terkumpul ${rp(st.total)}${gap<0?`, melebihi target ${rp(-gap)}`:''}.`);
+  const zero=M.filter(x=>x.saved===0).length;
+  out.push(`<b>Konsistensi:</b> rata-rata setoran ${rp(avg)} per bulan, sedangkan kebutuhannya ${rp(need)} per bulan (${Math.round(avg/need*100)}% dari kebutuhan).`+(zero?` Ada ${zero} dari ${n} bulan tanpa setoran.`:' Setiap bulan ada setoran.'));
+  if(n>=2){
+    const lo=M.reduce((a,b)=>b.saved<a.saved?b:a),hi=M.reduce((a,b)=>b.saved>a.saved?b:a);
+    if(hi.saved>lo.saved)out.push(`<b>Pola:</b> setoran terkecil di ${mName(lo)} (${rp(lo.saved)}) dan terbesar di ${mName(hi)} (${rp(hi.saved)}).`+(n>=3&&st.total>0&&hi.saved/st.total>.5?' Lebih dari separuh tabungan datang dari satu bulan, jadi setoran belum merata.':''));
+  }
+  if(T.income>0){
+    let s=`<b>Arus dana:</b> pengeluaran menyerap ${Math.round(T.expense/T.income*100)}% dari dana masuk periode ini (${rp(T.expense)} dari ${rp(T.income)}).`;
+    if(T.emergency>0)s+=` Dana darurat menyerap ${rp(T.emergency)}.`;
+    if(gap>0){const av=T.income-T.expense-T.emergency;
+      s+=av>=g.target?` Dana yang tersisa setelah pengeluaran dan dana darurat (${rp(av)}) sebenarnya cukup untuk target, jadi selisih lebih karena dana belum dialokasikan ke tabungan.`
+        :` Dana yang tersisa setelah pengeluaran dan dana darurat hanya ${rp(av)}, di bawah target. Target terlalu tinggi untuk pemasukan periode ini, atau pengeluaran perlu ditekan sekitar ${rp(g.target-Math.max(0,av))}.`}
+    out.push(s);
+  }else if(T.expense>0)out.push(`<b>Arus dana:</b> belum ada dana masuk tercatat pada periode ini, jadi pengeluaran (${rp(T.expense)}) belum bisa dibandingkan dengan pemasukan.`);
+  const ex=L.filter(x=>x.type==='expense');
+  if(ex.length){
+    const by={};ex.forEach(x=>{const c=x.cat||'Lainnya';by[c]=(by[c]||0)+x.amount});
+    const top=Object.entries(by).sort((a,b)=>b[1]-a[1])[0];
+    let s=`<b>Pengeluaran terbesar:</b> kategori ${esc(top[0])} (${rp(top[1])}, ${Math.round(top[1]/T.expense*100)}% dari pengeluaran).`;
+    const em=M.map(x=>({x,v:sum(ex.filter(e=>e.date.startsWith(x.ym)))})).reduce((a,b)=>b.v>a.v?b:a);
+    const lo=M.reduce((a,b)=>b.saved<a.saved?b:a);
+    if(n>=2&&em.v>0&&em.x.ym===lo.ym&&lo.saved<need)s+=` Bulan dengan setoran terkecil (${mName(lo)}) juga bulan pengeluaran tertinggi (${rp(em.v)}).`;
+    out.push(s);
+  }
+  out.push(gap>0
+    ?`<b>Saran:</b> sisihkan ${rp(need)} per bulan di awal bulan, sebelum belanja, agar target serupa tercapai tepat waktu.`
+    :`<b>Saran:</b> pertahankan pola setoran sekitar ${rp(avg)} per bulan untuk target berikutnya.`);
+  return out;
+}
+function vGoal(){
+  const g=activeGoal();
+  if(!g)return `<div class="card"><h3>🎯 Target Tabungan</h3><div class="empty">Belum ada target menabung.<br>Tentukan jumlah dan batas waktunya, lalu pantau kemajuannya setiap bulan.</div><button class="btn" data-a="gnew">Buat target tabungan</button></div>`;
+  const st=goalStats(g),t=today(),M=st.months,n=M.length;
+  const multi=M[0].y!==M[n-1].y,labels=M.map(x=>MON[x.m-1]+(multi?"'"+String(x.y).slice(2):''));
+  const sel=S.goals.length>1?`<div class="card" style="padding:10px 14px"><label style="margin-top:0">Pilih target</label><select data-c="gsel">${S.goals.map(x=>`<option value="${x.id}" ${x.id===g.id?'selected':''}>${esc(x.name||'Target Tabungan')} (${num(x.target)})</option>`).join('')}</select></div>`:'';
+  const diff=st.total-g.target*st.elapsed;
+  const status=st.done?`🎉 Target tercapai${st.ended?'':' sebelum batas waktu'}`
+    :st.ended?`⏰ Batas waktu terlewat, kurang ${rp(st.remain)}`
+    :st.before?`Target dimulai ${dateFmt(g.start)}`
+    :diff>=0?`✅ Di atas jalur target: +${rp(diff)}`:`⚠ Di bawah jalur target: −${rp(-diff)}`;
+  const perMonth=(st.done||st.ended)?'-':rp(st.remain/Math.max(1,Math.ceil(st.daysLeft/30.4)));
+  const timeTxt=st.before?dDiff(t,g.start)+' hari lagi':st.ended?'Selesai':st.daysLeft+' hari';
+  const curYm=t.slice(0,7);
+  const rows=M.map(x=>{const cur=!st.ended&&x.ym===curYm;const col=x.future?'':cur?'#f5e0a0':x.pct>=x.planPct?'#4ade80':'#fca5a5';
+    return `<div class="mt"><span>${MON[x.m-1]} ${x.y}</span><span>${x.future?'-':num(x.saved)}</span><span>${x.future?'-':num(x.cum)}</span><span style="color:${col}">${x.future?'-':Math.round(x.pct)+'%'}</span></div>`}).join('');
+  let ana;
+  if(st.ended)ana=`<div class="card"><h3>${st.done?'Ringkasan Hasil':'Analisis Selisih'}</h3><ul class="ana">${goalAnalysis(g,st).map(s=>`<li>${s}</li>`).join('')}</ul><div class="formula" style="margin-top:10px">Analisis otomatis dari catatan yang Anda masukkan pada ${dateFmt(g.start)} - ${dateFmt(g.end)}.</div></div>`;
+  else ana=`<div class="card"><h3>Analisis</h3><div class="empty" style="padding:6px 0">Analisis penyebab selisih akan muncul otomatis setelah batas waktu (${dateFmt(g.end)}).</div></div>`;
+  return `${sel}<div class="hero" style="text-align:left;display:flex;gap:12px;align-items:center;padding:16px 14px">${goalRing(st.pct)}
+  <div style="flex:1;min-width:0"><div class="lbl" style="letter-spacing:1px">${esc(g.name||'Target Tabungan')}</div>
+  <div style="font-size:20px;font-weight:800;margin:3px 0">${rp(st.total)}</div><div class="formula">dari target ${rp(g.target)}</div>
+  <div class="formula" style="margin-top:5px">${dateFmt(g.start)} - ${dateFmt(g.end)}</div></div></div>
+  <div class="card" style="text-align:center;font-weight:700;color:var(--gold2)">${status}</div>
+  <div class="grid4">
+   <div class="st" style="border-left-color:#facc15"><small>Sisa target</small><b>${rp(st.remain)}</b></div>
+   <div class="st" style="border-left-color:#38bdf8"><small>Sisa waktu</small><b>${timeTxt}</b></div>
+   <div class="st" style="border-left-color:#4ade80"><small>Jalur ideal hari ini</small><b>${rp(g.target*st.elapsed)}</b></div>
+   <div class="st" style="border-left-color:#a78bfa"><small>Perlu per bulan</small><b>${perMonth}</b></div></div>
+  <div class="card"><h3>Setoran Tabungan per Bulan</h3>${capsuleChart({labels,vals:M.map(x=>x.saved)})}</div>
+  <div class="card"><h3>Kemajuan Kumulatif (% dari target)</h3>${goalLine(st)}
+   <div class="leg"><span style="--c:#f5e0a0">Realisasi</span><span style="--c:#fff">Jalur target</span></div></div>
+  <div class="card"><h3>Rekap Tiap Bulan</h3><div class="mt h"><span>Bulan</span><span>Setoran</span><span>Kumulatif</span><span>%</span></div>${rows}
+   <div class="formula" style="margin-top:8px"><span style="color:#4ade80">Hijau</span> sesuai/di atas jalur, <span style="color:#fca5a5">merah</span> di bawah jalur, <span style="color:#f5e0a0">kuning</span> bulan berjalan.</div></div>
+  ${ana}
+  <div class="row"><button class="btn ghost" data-a="gedit" data-v="${g.id}">✏ Ubah target</button><button class="btn" data-a="gnew">＋ Target baru</button></div>
+  <div class="formula" style="text-align:center;margin-top:8px">Yang dihitung: semua catatan Tabungan bertanggal dalam rentang target.</div>`;
+}
+function openGoalForm(id){
+  const g=id?S.goals.find(x=>x.id===id):null;if(id&&!g)return;
+  const n=new Date(),def=ymd(new Date(n.getFullYear(),n.getMonth()+6,n.getDate()));
+  $('#sheet').innerHTML=`<div class="panel" data-id="${g?g.id:''}"><h2>🎯 ${g?'Ubah':'Buat'} Target Tabungan</h2>
+  <label>Nama target (opsional)</label><input id="g_name" maxlength="40" placeholder="mis. Liburan, Dana nikah" value="${g?esc(g.name||''):''}">
+  <label>Jumlah target (Rp)</label><input id="g_amt" inputmode="numeric" placeholder="0" data-c="amt" value="${g?num(g.target):''}">
+  <div class="row"><div><label>Mulai</label><input id="g_s" type="date" value="${g?g.start:today()}"></div><div><label>Batas waktu</label><input id="g_e" type="date" value="${g?g.end:def}"></div></div>
+  <div class="formula" style="margin-top:8px">Setoran dihitung dari catatan <b>Tabungan</b> bertanggal dalam rentang ini. Maksimal 5 tahun.</div>
+  <div class="row" style="margin-top:18px"><button class="btn ghost" data-a="close">Batal</button><button class="btn" data-a="gsave">Simpan</button></div>
+  ${g?`<button class="btn red" style="margin-top:10px" data-a="gdel" data-v="${g.id}">Hapus target ini</button>`:''}</div>`;
+  $('#sheet').classList.add('open');
+  if(!g)setTimeout(()=>$('#g_amt').focus(),150);
+}
+function saveGoal(){
+  const amt=Number($('#g_amt').value.replace(/\D/g,'')),s=$('#g_s').value,e=$('#g_e').value,name=$('#g_name').value.trim();
+  if(!amt){toast('Isi jumlah target');return}
+  if(!s||!e){toast('Isi tanggal mulai dan batas waktu');return}
+  if(e<=s){toast('Batas waktu harus setelah tanggal mulai');return}
+  if(dDiff(s,e)>1830){toast('Rentang target maksimal 5 tahun');return}
+  const id=$('#sheet .panel').dataset.id;
+  if(id){Object.assign(S.goals.find(x=>x.id===id),{name,target:amt,start:s,end:e});S.gid=id}
+  else{const g={id:uid(),name,target:amt,start:s,end:e};S.goals.push(g);S.gid=g.id}
+  save();closeSheet();render();toast('Target tersimpan ✓');
+}
+function delGoal(id){S.goals=S.goals.filter(x=>x.id!==id);if(S.gid===id)S.gid='';save();closeSheet();render();toast('Target dihapus')}
 
 /* ---------- rekap ---------- */
 const inRange=(f,t)=>S.tx.filter(x=>x.date>=f&&x.date<=t);
@@ -583,12 +758,17 @@ document.addEventListener('click',e=>{
       let b=null;try{b=makeXlsx(R.from,R.to)}catch(err){toast('Gagal membuat Excel');break}
       if(!b){toast('Tidak ada pengeluaran pada rentang ini');break}
       saveFile(b,`Pengeluaran-KamadMACost_${R.from}_${R.to}.xlsx`,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');break}
+    case 'gnew':openGoalForm(null);break;
+    case 'gedit':openGoalForm(v);break;
+    case 'gsave':saveGoal();break;
+    case 'gdel':if(a.dataset.sure)delGoal(v);else{a.dataset.sure=1;a.textContent='Ketuk lagi untuk menghapus'}break;
+    case 'opengoal':C.kind='goal';go('chart');break;
     case 'theme':themeSheet();break;
     case 'tmode':S.theme.mode=v;save();applyTheme();themeSheet();break;
     case 'tsolid':S.theme.c1=v;S.theme.mode='solid';save();applyTheme();themeSheet();break;
     case 'tgrad':S.theme.c1=GRADS[v][0];S.theme.c2=GRADS[v][1];S.theme.mode='gradient';save();applyTheme();themeSheet();break;
     case 'rmphoto':try{localStorage.removeItem(PK)}catch(x){}PHOTO='';S.theme.mode='default';save();applyTheme();themeSheet();break;
-    case 'export':pAll().then(ph=>{const s=JSON.stringify({app:'kamadmacost',v:2,tx:S.tx,theme:S.theme,photos:ph});saveFile(new TextEncoder().encode(s),`Cadangan-KamadMACost_${today()}.json`,'application/json')});break;
+    case 'export':pAll().then(ph=>{const s=JSON.stringify({app:'kamadmacost',v:2,tx:S.tx,goals:S.goals,gid:S.gid,theme:S.theme,photos:ph});saveFile(new TextEncoder().encode(s),`Cadangan-KamadMACost_${today()}.json`,'application/json')});break;
     case 'importpick':$('#fileImp').click();break;
   }
 });
@@ -601,6 +781,7 @@ function onInp(e){
   const t=e.target,k=t.dataset&&t.dataset.c;if(!k)return;
   switch(k){
     case 'ph':if(e.type==='change'&&t.files[0]){shrink(t.files[0],1024,.72).then(u=>{FP=u;FPch=true;showPh()}).catch(()=>toast('Foto tidak bisa dibaca'));t.value=''}break;
+    case 'gsel':S.gid=t.value;save();render();break;
     case 'amt':{const d=t.value.replace(/\D/g,'').replace(/^0+/,'');t.value=d?num(+d):'';break}
     case 'hmonth':if(e.type==='change'){H.month=t.value;render()}break;
     case 'cref':if(e.type==='change'&&t.value){C.ref=t.value;render()}break;
@@ -613,7 +794,7 @@ function onInp(e){
     case 'tdim':S.theme.dim=t.value/100;save();applyTheme();break;
     case 'tphoto':if(e.type==='change'&&t.files[0])loadPhoto(t.files[0]);break;
     case 'import':if(e.type==='change'&&t.files[0]){const fr=new FileReader();fr.onload=()=>{try{const j=JSON.parse(fr.result);if(!Array.isArray(j.tx))throw 0;
-      if(!confirm('Impor akan MENGGANTI semua data saat ini. Lanjutkan?'))return;S.tx=j.tx;if(j.theme)Object.assign(S.theme,j.theme);if(j.photos)Object.entries(j.photos).forEach(([k,v])=>pPut(k,v));save();applyTheme();closeSheet();render();toast('Data berhasil diimpor')}catch(x){toast('Berkas cadangan tidak valid')}};fr.readAsText(t.files[0]);t.value=''}break;
+      if(!confirm('Impor akan MENGGANTI semua data saat ini. Lanjutkan?'))return;S.tx=j.tx;S.goals=Array.isArray(j.goals)?j.goals:[];S.gid=j.gid||'';if(j.theme)Object.assign(S.theme,j.theme);if(j.photos)Object.entries(j.photos).forEach(([k,v])=>pPut(k,v));save();applyTheme();closeSheet();render();toast('Data berhasil diimpor')}catch(x){toast('Berkas cadangan tidak valid')}};fr.readAsText(t.files[0]);t.value=''}break;
   }
 }
 document.addEventListener('input',onInp);document.addEventListener('change',onInp);

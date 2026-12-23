@@ -49,6 +49,12 @@ KamadMACost adalah salinan mandiri. Jika Anda juga memasang Rafzi Cost dari akun
   - Ketuk titik atau batang untuk melihat nilai tepatnya.
 - **Excel pengeluaran**: di tab Rekap ketuk **📊 Unduh Excel Pengeluaran**. Rentang dipilih lewat tombol cepat (Hari ini / Minggu ini / Bulan ini / Bulan lalu / Tahun ini / Semua) atau dua tanggal bebas. File `.xlsx` hanya berisi satu tabel: Tanggal, Jenis Pengeluaran, Keterangan Pengeluaran, Nominal Pengeluaran, dan baris Total Pengeluaran di bawahnya. Dibuat langsung di HP tanpa internet.
 - **Rekap PDF**: pilih rentang tanggal (atau tombol cepat Bulan ini / Bulan lalu / Tahun ini / Semua), lalu **Unduh Rekap PDF**. PDF berisi ringkasan, pengeluaran per kategori, grafik pengeluaran, dan daftar transaksi.
+- **Target tabungan**: di tab **Grafik** pilih chip **🎯 Target** (atau ketuk kartu target di Beranda), lalu **Buat target tabungan**. Isi jumlah target dan rentang waktu (maksimal 5 tahun). Aplikasi menghitung semua catatan **Tabungan** bertanggal dalam rentang itu dan menampilkan:
+  - lingkaran persen tercapai, sisa target, sisa waktu, jalur ideal hari ini, dan setoran yang diperlukan per bulan;
+  - grafik batang setoran tiap bulan dan grafik garis kemajuan kumulatif (persen) dibandingkan jalur target;
+  - tabel rekap tiap bulan (setoran, kumulatif, persen);
+  - setelah batas waktu lewat, **analisis singkat penyebab selisih** (konsistensi setoran, bulan terlemah, arus dana masuk dan pengeluaran, kategori terbesar, saran). Analisis dibuat otomatis dari catatan Anda, jadi hasilnya hanya sebaik data yang dicatat.
+  - Boleh membuat lebih dari satu target dan berpindah lewat daftar **Pilih target**. Target ikut masuk cadangan Ekspor/Impor.
 - **Tema** (ikon 🎨 di kanan atas): Biru Laut (bawaan, ornamen garis emas dan putih), Satu Warna, Gradien (dua warna + arah), atau Foto dari galeri sebagai latar.
 - **Cadangan data**: di menu 🎨 ada **Ekspor** (berkas `.json`) dan **Impor**.
 
@@ -169,7 +175,8 @@ Di APK, PDF disimpan ke folder **Documents** HP dan lembar **Bagikan** muncul, j
 3. Pindahkan uang ke **Tabungan** atau **Dana Darurat** dengan memilih jenis itu di formulir. Jumlahnya langsung mengurangi Sisa Dana.
 4. Lihat **Grafik** untuk perkembangan. Pada tab Tabungan/Dana Darurat, ganti *Tanggal / Bulan / Tahun* untuk memilah tampilannya.
 5. Di tab **Rekap**, pilih rentang tanggal lalu ketuk **Unduh Rekap PDF**.
-6. Ubah tampilan lewat ikon **🎨**.
+6. Buat **target tabungan** di Grafik → 🎯 Target. Catat setoran lewat jenis **Tabungan** seperti biasa, dan kemajuannya terhitung otomatis.
+7. Ubah tampilan lewat ikon **🎨**.
 
 ---
 
